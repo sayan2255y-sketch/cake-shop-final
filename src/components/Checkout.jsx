@@ -1,8 +1,7 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API = "http://localhost:5000";
+import { apiUrl } from "../api";
 
 function loadRazorpay() {
   return new Promise((resolve) => {
@@ -69,9 +68,10 @@ function Checkout({ cart, setCart, setOrders }) {
     return products;
   };
 
+  // Send confirmation email
   const sendConfirmationEmail = async (orderProducts) => {
     try {
-      const response = await fetch(`${API}/email/confirm`, {
+      const response = await fetch(apiUrl("/email/confirm"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -98,6 +98,7 @@ function Checkout({ cart, setCart, setOrders }) {
     }
   };
 
+  // Save order in frontend
   const saveOrderInFrontend = (order, orderTotal) => {
     const newOrder = {
       id: order._id,
@@ -124,7 +125,7 @@ function Checkout({ cart, setCart, setOrders }) {
   const placeCODOrder = async () => {
     const products = getProducts();
 
-    const response = await fetch(`${API}/payment/cod-order`, {
+    const response = await fetch(apiUrl("/payment/cod-order"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -175,7 +176,7 @@ function Checkout({ cart, setCart, setOrders }) {
 
     const products = getProducts();
 
-    const response = await fetch(`${API}/payment/create-order`, {
+    const response = await fetch(apiUrl("/payment/create-order"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -230,7 +231,7 @@ function Checkout({ cart, setCart, setOrders }) {
 
         try {
           const verifyResponse = await fetch(
-            `${API}/payment/verify-payment`,
+            apiUrl("/payment/verify-payment"),
             {
               method: "POST",
               headers: {
@@ -301,15 +302,18 @@ function Checkout({ cart, setCart, setOrders }) {
 
     paymentWindow.on("payment.failed", function (response) {
       console.error("Razorpay payment failed:", response.error);
+
       alert(
         response.error.description || "Payment failed. Please try again."
       );
+
       setLoading(false);
     });
 
     paymentWindow.open();
   };
 
+  // PLACE ORDER
   const placeOrder = async () => {
     if (!cart.length) {
       alert("Your cart is empty!");
@@ -338,7 +342,9 @@ function Checkout({ cart, setCart, setOrders }) {
       }
     } catch (error) {
       console.error("Checkout Error:", error);
+
       alert("Checkout failed: " + error.message);
+
       setLoading(false);
     }
   };
