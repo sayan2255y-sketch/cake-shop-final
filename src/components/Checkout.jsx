@@ -48,27 +48,35 @@ function Checkout({ cart, setCart, setOrders }) {
     }));
   };
 
+  // GET MONGODB PRODUCT IDS
   const getProducts = () => {
-    const products = cart.map((item) => ({
-      id: item.id || item._id || item.productId,
-      quantity: Number(item.quantity)
-    }));
+    const products = cart.map((item) => {
+      const productId =
+        item._id || item.productId || item.id;
+
+      return {
+        productId: String(productId || ""),
+        quantity: Number(item.quantity)
+      };
+    });
 
     if (
       products.some(
         (item) =>
-          !item.id ||
+          !/^[a-fA-F0-9]{24}$/.test(item.productId) ||
           !Number.isInteger(item.quantity) ||
           item.quantity < 1
       )
     ) {
-      throw new Error("Invalid product details. Please check your cart.");
+      throw new Error(
+        "Product ID is invalid. Please refresh the catalog and add the cake again."
+      );
     }
 
     return products;
   };
 
-  // Send confirmation email
+  // SEND CONFIRMATION EMAIL
   const sendConfirmationEmail = async (orderProducts) => {
     try {
       const response = await fetch(apiUrl("/email/confirm"), {
@@ -98,7 +106,7 @@ function Checkout({ cart, setCart, setOrders }) {
     }
   };
 
-  // Save order in frontend
+  // SAVE ORDER IN FRONTEND
   const saveOrderInFrontend = (order, orderTotal) => {
     const newOrder = {
       id: order._id,
@@ -121,7 +129,7 @@ function Checkout({ cart, setCart, setOrders }) {
     setCart([]);
   };
 
-  // PAY ON DELIVERY
+  // CASH ON DELIVERY
   const placeCODOrder = async () => {
     const products = getProducts();
 
@@ -171,26 +179,31 @@ function Checkout({ cart, setCart, setOrders }) {
     const scriptLoaded = await loadRazorpay();
 
     if (!scriptLoaded) {
-      throw new Error("Razorpay payment window could not load.");
+      throw new Error(
+        "Razorpay payment window could not load."
+      );
     }
 
     const products = getProducts();
 
-    const response = await fetch(apiUrl("/payment/create-order"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        customer: {
-          name: customer.name.trim(),
-          email: customer.email.trim(),
-          phone: customer.phone.trim(),
-          address: customer.address.trim()
+    const response = await fetch(
+      apiUrl("/payment/create-order"),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
         },
-        products
-      })
-    });
+        body: JSON.stringify({
+          customer: {
+            name: customer.name.trim(),
+            email: customer.email.trim(),
+            phone: customer.phone.trim(),
+            address: customer.address.trim()
+          },
+          products
+        })
+      }
+    );
 
     const result = await response.json();
 
@@ -204,7 +217,7 @@ function Checkout({ cart, setCart, setOrders }) {
 
     if (!key) {
       throw new Error(
-        "Razorpay Key ID missing. Check frontend .env file."
+        "Razorpay Key ID missing. Check frontend environment variables."
       );
     }
 
@@ -243,31 +256,34 @@ function Checkout({ cart, setCart, setOrders }) {
 
           const verifyResult = await verifyResponse.json();
 
-          if (!verifyResponse.ok || !verifyResult.success) {
+          if (
+            !verifyResponse.ok ||
+            !verifyResult.success
+          ) {
             throw new Error(
-              verifyResult.message || "Payment verification failed."
+              verifyResult.message ||
+              "Payment verification failed."
             );
           }
 
-          const orderForEmail = {
-            products: cart.map((item) => ({
-              name: item.name,
-              quantity: item.quantity,
-              price: item.price
-            }))
-          };
+          const orderProducts = cart.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            image: item.image
+          }));
 
           saveOrderInFrontend(
             {
               _id: result.customerOrderId,
               orderId: "EC" + Date.now(),
-              products: orderForEmail.products
+              products: orderProducts
             },
             result.amount
           );
 
           const emailSent = await sendConfirmationEmail(
-            orderForEmail.products
+            orderProducts
           );
 
           alert(
@@ -279,7 +295,10 @@ function Checkout({ cart, setCart, setOrders }) {
           navigate("/orders");
 
         } catch (error) {
-          console.error("Payment verification error:", error);
+          console.error(
+            "Payment verification error:",
+            error
+          );
 
           alert(
             "Payment verification problem: " +
@@ -300,15 +319,22 @@ function Checkout({ cart, setCart, setOrders }) {
 
     const paymentWindow = new window.Razorpay(options);
 
-    paymentWindow.on("payment.failed", function (response) {
-      console.error("Razorpay payment failed:", response.error);
+    paymentWindow.on(
+      "payment.failed",
+      function (response) {
+        console.error(
+          "Razorpay payment failed:",
+          response.error
+        );
 
-      alert(
-        response.error.description || "Payment failed. Please try again."
-      );
+        alert(
+          response.error.description ||
+          "Payment failed. Please try again."
+        );
 
-      setLoading(false);
-    });
+        setLoading(false);
+      }
+    );
 
     paymentWindow.open();
   };
@@ -382,7 +408,10 @@ function Checkout({ cart, setCart, setOrders }) {
               <h3>Customer Details</h3>
 
               <div className="mb-3">
-                <label className="form-label">Full Name</label>
+                <label className="form-label">
+                  Full Name
+                </label>
+
                 <input
                   type="text"
                   name="name"
@@ -394,7 +423,10 @@ function Checkout({ cart, setCart, setOrders }) {
               </div>
 
               <div className="mb-3">
-                <label className="form-label">Email</label>
+                <label className="form-label">
+                  Email
+                </label>
+
                 <input
                   type="email"
                   name="email"
@@ -406,7 +438,10 @@ function Checkout({ cart, setCart, setOrders }) {
               </div>
 
               <div className="mb-3">
-                <label className="form-label">Phone Number</label>
+                <label className="form-label">
+                  Phone Number
+                </label>
+
                 <input
                   type="tel"
                   name="phone"
@@ -418,7 +453,10 @@ function Checkout({ cart, setCart, setOrders }) {
               </div>
 
               <div className="mb-3">
-                <label className="form-label">Delivery Address</label>
+                <label className="form-label">
+                  Delivery Address
+                </label>
+
                 <textarea
                   name="address"
                   value={customer.address}
@@ -439,9 +477,16 @@ function Checkout({ cart, setCart, setOrders }) {
               {cart.map((item) => (
                 <div
                   className="checkout-product"
-                  key={item.id || item._id || item.productId}
+                  key={
+                    item._id ||
+                    item.productId ||
+                    item.id
+                  }
                 >
-                  <img src={item.image} alt={item.name} />
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                  />
 
                   <div>
                     <h5>{item.name}</h5>
@@ -461,7 +506,9 @@ function Checkout({ cart, setCart, setOrders }) {
               </div>
 
               {/* PAYMENT METHOD */}
-              <h4 className="mt-4">Select Payment Method</h4>
+              <h4 className="mt-4">
+                Select Payment Method
+              </h4>
 
               <div className="border rounded p-3 mb-3">
                 <label className="d-flex align-items-center gap-2">
@@ -475,7 +522,9 @@ function Checkout({ cart, setCart, setOrders }) {
                     }
                   />
 
-                  <strong>Pay on Delivery (Cash on Delivery)</strong>
+                  <strong>
+                    Pay on Delivery (Cash on Delivery)
+                  </strong>
                 </label>
 
                 <small className="text-muted">
@@ -495,7 +544,9 @@ function Checkout({ cart, setCart, setOrders }) {
                     }
                   />
 
-                  <strong>Pay Online (Razorpay)</strong>
+                  <strong>
+                    Pay Online (Razorpay)
+                  </strong>
                 </label>
 
                 <small className="text-muted">
