@@ -2,11 +2,26 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-function Checkout({
-  cart,
-  setCart,
-  setOrders
-}) {
+const API = "http://localhost:5000";
+
+function loadRazorpay() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+
+    document.body.appendChild(script);
+  });
+}
+
+function Checkout({ cart, setCart, setOrders }) {
   const navigate = useNavigate();
 
   const [customer, setCustomer] = useState({
@@ -16,24 +31,287 @@ function Checkout({
     address: ""
   });
 
+  const [paymentMethod, setPaymentMethod] = useState("COD");
   const [loading, setLoading] = useState(false);
 
   const total = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+    (sum, item) =>
+      sum + Number(item.price) * Number(item.quantity),
     0
   );
 
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setCustomer((previousCustomer) => ({
-      ...previousCustomer,
+    setCustomer((previous) => ({
+      ...previous,
       [name]: value
     }));
   };
 
+  const getProducts = () => {
+    const products = cart.map((item) => ({
+      id: item.id || item._id || item.productId,
+      quantity: Number(item.quantity)
+    }));
+
+    if (
+      products.some(
+        (item) =>
+          !item.id ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1
+      )
+    ) {
+      throw new Error("Invalid product details. Please check your cart.");
+    }
+
+    return products;
+  };
+
+  const sendConfirmationEmail = async (orderProducts) => {
+    try {
+      const response = await fetch(`${API}/email/confirm`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          customerName: customer.name.trim(),
+          customerEmail: customer.email.trim(),
+          phone: customer.phone.trim(),
+          address: customer.address.trim(),
+          items: orderProducts.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price
+          }))
+        })
+      });
+
+      const result = await response.json();
+
+      return response.ok && result.success;
+    } catch (error) {
+      console.error("Email sending error:", error);
+      return false;
+    }
+  };
+
+  const saveOrderInFrontend = (order, orderTotal) => {
+    const newOrder = {
+      id: order._id,
+      orderId: order.orderId,
+      date: new Date().toLocaleDateString(),
+      customer: { ...customer },
+      products: order.products || [...cart],
+      total: orderTotal,
+      status: "Order Placed",
+      paymentMethod,
+      paymentStatus:
+        paymentMethod === "COD" ? "Pending" : "Paid"
+    };
+
+    setOrders((previous) => [
+      newOrder,
+      ...previous
+    ]);
+
+    setCart([]);
+  };
+
+  // PAY ON DELIVERY
+  const placeCODOrder = async () => {
+    const products = getProducts();
+
+    const response = await fetch(`${API}/payment/cod-order`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        customer: {
+          name: customer.name.trim(),
+          email: customer.email.trim(),
+          phone: customer.phone.trim(),
+          address: customer.address.trim()
+        },
+        products
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.message || "Unable to place COD order."
+      );
+    }
+
+    const order = result.order;
+
+    saveOrderInFrontend(order, order.total);
+
+    const emailSent = await sendConfirmationEmail(
+      order.products || cart
+    );
+
+    alert(
+      emailSent
+        ? "Order placed successfully! Confirmation emails sent to customer and admin."
+        : "Order placed successfully! However, confirmation email could not be sent."
+    );
+
+    navigate("/orders");
+  };
+
+  // RAZORPAY ONLINE PAYMENT
+  const placeOnlineOrder = async () => {
+    const scriptLoaded = await loadRazorpay();
+
+    if (!scriptLoaded) {
+      throw new Error("Razorpay payment window could not load.");
+    }
+
+    const products = getProducts();
+
+    const response = await fetch(`${API}/payment/create-order`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        customer: {
+          name: customer.name.trim(),
+          email: customer.email.trim(),
+          phone: customer.phone.trim(),
+          address: customer.address.trim()
+        },
+        products
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.message || "Unable to create payment order."
+      );
+    }
+
+    const key = import.meta.env.VITE_RAZORPAY_KEY_ID;
+
+    if (!key) {
+      throw new Error(
+        "Razorpay Key ID missing. Check frontend .env file."
+      );
+    }
+
+    const options = {
+      key,
+      amount: result.order.amount,
+      currency: result.order.currency,
+      name: "Cake Shop",
+      description: "Cake Order Payment",
+      order_id: result.order.id,
+
+      prefill: {
+        name: customer.name,
+        email: customer.email,
+        contact: customer.phone
+      },
+
+      theme: {
+        color: "#d63384"
+      },
+
+      handler: async function (paymentResponse) {
+        setLoading(true);
+
+        try {
+          const verifyResponse = await fetch(
+            `${API}/payment/verify-payment`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify(paymentResponse)
+            }
+          );
+
+          const verifyResult = await verifyResponse.json();
+
+          if (!verifyResponse.ok || !verifyResult.success) {
+            throw new Error(
+              verifyResult.message || "Payment verification failed."
+            );
+          }
+
+          const orderForEmail = {
+            products: cart.map((item) => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price
+            }))
+          };
+
+          saveOrderInFrontend(
+            {
+              _id: result.customerOrderId,
+              orderId: "EC" + Date.now(),
+              products: orderForEmail.products
+            },
+            result.amount
+          );
+
+          const emailSent = await sendConfirmationEmail(
+            orderForEmail.products
+          );
+
+          alert(
+            emailSent
+              ? "Payment successful! Confirmation emails sent."
+              : "Payment successful! But confirmation email could not be sent."
+          );
+
+          navigate("/orders");
+
+        } catch (error) {
+          console.error("Payment verification error:", error);
+
+          alert(
+            "Payment verification problem: " +
+            error.message +
+            ". Please contact the shop before trying to pay again."
+          );
+
+          setLoading(false);
+        }
+      },
+
+      modal: {
+        ondismiss: function () {
+          setLoading(false);
+        }
+      }
+    };
+
+    const paymentWindow = new window.Razorpay(options);
+
+    paymentWindow.on("payment.failed", function (response) {
+      console.error("Razorpay payment failed:", response.error);
+      alert(
+        response.error.description || "Payment failed. Please try again."
+      );
+      setLoading(false);
+    });
+
+    paymentWindow.open();
+  };
+
   const placeOrder = async () => {
-    if (cart.length === 0) {
+    if (!cart.length) {
       alert("Your cart is empty!");
       return;
     }
@@ -53,65 +331,14 @@ function Checkout({
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/email/confirm",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            customerName: customer.name.trim(),
-            customerEmail: customer.email.trim(),
-            phone: customer.phone.trim(),
-            address: customer.address.trim(),
-            items: cart.map((item) => ({
-              name: item.name,
-              quantity: item.quantity,
-              price: item.price
-            }))
-          })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Order could not be completed."
-        );
+      if (paymentMethod === "COD") {
+        await placeCODOrder();
+      } else {
+        await placeOnlineOrder();
       }
-
-      const newOrder = {
-        id: result.orderId,
-        date: new Date().toLocaleDateString(),
-        customer: { ...customer },
-        products: [...cart],
-        total: total,
-        status: "Order Placed"
-      };
-
-      setOrders((previousOrders) => [
-        newOrder,
-        ...previousOrders
-      ]);
-
-      setCart([]);
-
-      alert(
-        "Order placed successfully! Confirmation emails sent."
-      );
-
-      navigate("/orders");
-
     } catch (error) {
-      console.error("Order Error:", error);
-
-      alert(
-        "Order failed: " + error.message
-      );
-
-    } finally {
+      console.error("Checkout Error:", error);
+      alert("Checkout failed: " + error.message);
       setLoading(false);
     }
   };
@@ -122,10 +349,7 @@ function Checkout({
         <div className="container py-5">
           <div className="checkout-box text-center">
             <h2>Your cart is empty</h2>
-
-            <p>
-              Please add products before checkout.
-            </p>
+            <p>Please add products before checkout.</p>
 
             <button
               className="cart-btn"
@@ -142,25 +366,17 @@ function Checkout({
   return (
     <div className="checkout-page">
       <div className="container py-5">
-
-        <h1 className="checkout-title">
-          Checkout
-        </h1>
+        <h1 className="checkout-title">Checkout</h1>
 
         <div className="row g-4">
 
-          {/* Customer Details */}
-
+          {/* CUSTOMER DETAILS */}
           <div className="col-md-7">
             <div className="checkout-box">
-
               <h3>Customer Details</h3>
 
               <div className="mb-3">
-                <label className="form-label">
-                  Full Name
-                </label>
-
+                <label className="form-label">Full Name</label>
                 <input
                   type="text"
                   name="name"
@@ -172,10 +388,7 @@ function Checkout({
               </div>
 
               <div className="mb-3">
-                <label className="form-label">
-                  Email
-                </label>
-
+                <label className="form-label">Email</label>
                 <input
                   type="email"
                   name="email"
@@ -187,10 +400,7 @@ function Checkout({
               </div>
 
               <div className="mb-3">
-                <label className="form-label">
-                  Phone Number
-                </label>
-
+                <label className="form-label">Phone Number</label>
                 <input
                   type="tel"
                   name="phone"
@@ -202,10 +412,7 @@ function Checkout({
               </div>
 
               <div className="mb-3">
-                <label className="form-label">
-                  Delivery Address
-                </label>
-
+                <label className="form-label">Delivery Address</label>
                 <textarea
                   name="address"
                   value={customer.address}
@@ -215,36 +422,26 @@ function Checkout({
                   placeholder="Enter your delivery address"
                 />
               </div>
-
             </div>
           </div>
 
-          {/* Order Summary */}
-
+          {/* ORDER SUMMARY */}
           <div className="col-md-5">
             <div className="checkout-box">
-
               <h3>Order Summary</h3>
 
               {cart.map((item) => (
                 <div
                   className="checkout-product"
-                  key={item.id}
+                  key={item.id || item._id || item.productId}
                 >
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                  />
+                  <img src={item.image} alt={item.name} />
 
                   <div>
                     <h5>{item.name}</h5>
-
+                    <p>Quantity: {item.quantity}</p>
                     <p>
-                      Quantity: {item.quantity}
-                    </p>
-
-                    <p>
-                      ${item.price * item.quantity}
+                      ₹{item.price * item.quantity}
                     </p>
                   </div>
                 </div>
@@ -254,7 +451,50 @@ function Checkout({
 
               <div className="checkout-total">
                 <strong>Total:</strong>
-                <strong>${total}</strong>
+                <strong>₹{total}</strong>
+              </div>
+
+              {/* PAYMENT METHOD */}
+              <h4 className="mt-4">Select Payment Method</h4>
+
+              <div className="border rounded p-3 mb-3">
+                <label className="d-flex align-items-center gap-2">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="COD"
+                    checked={paymentMethod === "COD"}
+                    onChange={(event) =>
+                      setPaymentMethod(event.target.value)
+                    }
+                  />
+
+                  <strong>Pay on Delivery (Cash on Delivery)</strong>
+                </label>
+
+                <small className="text-muted">
+                  Pay when your cake is delivered.
+                </small>
+              </div>
+
+              <div className="border rounded p-3 mb-3">
+                <label className="d-flex align-items-center gap-2">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="Online"
+                    checked={paymentMethod === "Online"}
+                    onChange={(event) =>
+                      setPaymentMethod(event.target.value)
+                    }
+                  />
+
+                  <strong>Pay Online (Razorpay)</strong>
+                </label>
+
+                <small className="text-muted">
+                  Pay securely using Razorpay.
+                </small>
               </div>
 
               <button
@@ -263,7 +503,11 @@ function Checkout({
                 onClick={placeOrder}
                 disabled={loading}
               >
-                {loading ? "Processing Order..." : "Submit Order"}
+                {loading
+                  ? "Processing..."
+                  : paymentMethod === "COD"
+                    ? "Place COD Order"
+                    : "Pay Now"}
               </button>
 
             </div>
