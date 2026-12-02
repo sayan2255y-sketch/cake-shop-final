@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { apiUrl } from "../api";
 
 function Catalog({ cart, setCart }) {
   const [activeCategory, setActiveCategory] = useState("Cakes");
@@ -8,11 +9,11 @@ function Catalog({ cart, setCart }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Load products from MongoDB through Backend API
+  // Load products from the live backend API
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await fetch("http://localhost:5000/product");
+        const response = await fetch(apiUrl("/product"));
 
         if (!response.ok) {
           throw new Error("Failed to load products");
@@ -22,7 +23,9 @@ function Catalog({ cart, setCart }) {
         setProducts(data);
       } catch (err) {
         console.error("Product loading error:", err);
-        setError("Products load হচ্ছে না। Backend Server চালু আছে কি না দেখো।");
+        setError(
+          "Products load হচ্ছে না। Please try again later."
+        );
       } finally {
         setLoading(false);
       }
