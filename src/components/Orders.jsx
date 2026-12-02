@@ -2,6 +2,14 @@
 import React from "react";
 
 function Orders({ orders = [], setOrders }) {
+
+  // Format price in Indian Rupees
+  const formatPrice = (price) =>
+    `₹${Number(price || 0).toLocaleString("en-IN", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    })}`;
+
   // Remove an order
   const removeOrder = (orderId) => {
     const confirmDelete = window.confirm(
@@ -47,7 +55,7 @@ function Orders({ orders = [], setOrders }) {
             <div className="order-card" key={order.id}>
               <div className="order-header">
                 <div>
-                  <h3>Order #{order.id}</h3>
+                  <h3>Order #{order.orderId || order.id}</h3>
                   <p>Placed on: {formatDate(order.date)}</p>
                 </div>
 
@@ -60,7 +68,7 @@ function Orders({ orders = [], setOrders }) {
                 {order.products?.map((product, index) => (
                   <div
                     className="order-product"
-                    key={`${product.id || product.name}-${index}`}
+                    key={`${product.id || product._id || product.name}-${index}`}
                   >
                     {product.image && (
                       <img
@@ -74,18 +82,17 @@ function Orders({ orders = [], setOrders }) {
                       <h4>{product.name}</h4>
 
                       <p>
-                        Price: ₹{Number(product.price || 0).toFixed(2)}
+                        Price: {formatPrice(product.price)}
                       </p>
 
                       <p>Quantity: {product.quantity || 1}</p>
                     </div>
 
                     <div className="order-product-total">
-                      ₹
-                      {(
+                      {formatPrice(
                         Number(product.price || 0) *
                         Number(product.quantity || 1)
-                      ).toFixed(2)}
+                      )}
                     </div>
                   </div>
                 ))}
@@ -115,7 +122,7 @@ function Orders({ orders = [], setOrders }) {
 
               <div className="order-bottom">
                 <h3>
-                  Total: ₹{Number(order.total || 0).toFixed(2)}
+                  Total: {formatPrice(order.total)}
                 </h3>
 
                 <button

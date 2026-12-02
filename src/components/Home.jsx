@@ -4,53 +4,59 @@ import { Link } from "react-router-dom";
 
 const featuredCakes = [
   {
-    id: 1,
-    name: "Luxury Chocolate Cake",
-    category: "Cakes",
-    price: 125,
-    image: "/Image/Cake1.jpeg",
-  },
-  {
-    id: 2,
-    name: "Chocolate Celebration Cake",
-    category: "Cakes",
-    price: 145,
-    image: "/Image/Cake2.jpeg",
-  },
-  {
-    id: 3,
+    id: "6b0da353ba3619bf80ee8a95",
     name: "Premium Black Forest Cake",
-    category: "Cakes",
-    price: 135,
+    price: 600,
     image: "/Image/Cake3.jpeg",
   },
   {
-    id: 16,
-    name: "Tropical Pineapple Cream Cake",
-    category: "Cakes",
-    price: 145,
-    image: "/Image/Pinecake3.png",
+    id: "6b0da353ba3619bf80ee8a93",
+    name: "Luxury Chocolate Cake",
+    price: 550,
+    image: "/Image/Cake1.jpeg",
   },
   {
-    id: 17,
-    name: "Pineapple Crunch Delight",
-    category: "Cakes",
-    price: 120,
-    image: "/Image/Pinecake2.webp",
+    id: "6b0da353ba3619bf80ee8a94",
+    name: "Chocolate Celebration Cake",
+    price: 525,
+    image: "/Image/Cake2.jpeg",
   },
   {
-    id: 18,
-    name: "Classic Crème Brûlée Cheesecake",
-    category: "Cakes",
-    price: 160,
-    image: "/Image/Cheesecake1.jpeg",
+    id: "6b0da353ba3619bf80ee8a96",
+    name: "Chocolate Cupcake",
+    price: 45,
+    image: "/Image/Cup1.jpeg",
+  },
+  {
+    id: "6b0da353ba3619bf80ee8aa1",
+    name: "Chocolate Candies",
+    price: 30,
+    image: "/Image/Candy3.jpeg",
+  },
+  {
+    id: "6b0da353ba3619bf80ee8a9e",
+    name: "Chocolate Pastry",
+    price: 65,
+    image: "/Image/Bakery3.jpeg",
+  },
+  {
+    id: "6b0da353ba3619bf80ee8a98",
+    name: "Premium Cupcake",
+    price: 50,
+    image: "/Image/Cup3.jpeg",
+  },
+  {
+    id: "6b0da353ba3619bf80ee8a9a",
+    name: "Chocolate Bread",
+    price: 50,
+    image: "/Image/Bread2.jpeg",
   },
 ];
 
 function Home() {
   const [activeCake, setActiveCake] = useState(0);
 
-  // Automatically show the next cake every four seconds.
+  // Automatically change the slide every four seconds.
   useEffect(() => {
     const slideTimer = window.setInterval(() => {
       setActiveCake((current) => (current + 1) % featuredCakes.length);
@@ -114,19 +120,65 @@ function Home() {
                     {featuredCakes.map((cake) => (
                       <div className="home-cake-slide" key={cake.id}>
                         <Link
-                          to="/product"
-                          state={{ product: cake }}
+                          to={`/product?id=${cake.id}`}
                           className="home-cake-slide-link"
-                          aria-label={`View details for ${cake.name}`}
+                          aria-label={`Buy ${cake.name}`}
+                          style={{
+                            position: "relative",
+                            display: "block",
+                          }}
                         >
                           <img
                             src={cake.image}
                             alt={cake.name}
                           />
 
+                          {/* Chocolate Promotional Text */}
+                          <span
+                            style={{
+                              position: "absolute",
+                              top: "12%",
+                              left: "0",
+                              width: "100%",
+                              textAlign: "center",
+                              padding: "14px 8px",
+                              background:
+                                "linear-gradient(180deg, rgba(35,12,12,0.75), transparent)",
+                              color: "#fff",
+                              textShadow: "2px 2px 5px #000",
+                              pointerEvents: "none",
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: "block",
+                                fontFamily: "Georgia, serif",
+                                fontSize: "clamp(19px, 3vw, 29px)",
+                                fontWeight: "bold",
+                                fontStyle: "italic",
+                                color: "#ffe0bd",
+                              }}
+                            >
+                              Craving for Chocolate?
+                            </span>
+
+                            <strong
+                              style={{
+                                display: "block",
+                                marginTop: "7px",
+                                fontFamily: "Georgia, serif",
+                                fontSize: "clamp(15px, 2vw, 20px)",
+                                letterSpacing: "1px",
+                                color: "#fff",
+                              }}
+                            >
+                              Click Here &amp; Buy!
+                            </strong>
+                          </span>
+
                           <span className="home-cake-caption">
                             <span>{cake.name}</span>
-                            <strong>${cake.price}</strong>
+                            <strong>₹{cake.price}</strong>
                           </span>
                         </Link>
                       </div>
@@ -163,9 +215,7 @@ function Home() {
                     <button
                       type="button"
                       key={cake.id}
-                      className={
-                        index === activeCake ? "active" : ""
-                      }
+                      className={index === activeCake ? "active" : ""}
                       onClick={() => setActiveCake(index)}
                       aria-label={`Show ${cake.name}`}
                       aria-current={

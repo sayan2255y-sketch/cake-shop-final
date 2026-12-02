@@ -147,6 +147,14 @@ function AdminDashboard() {
     "Cancelled"
   ];
 
+  // INDIAN RUPEE PRICE FORMAT
+
+  const formatPrice = (price) =>
+    `₹${Number(price || 0).toLocaleString("en-IN", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    })}`;
+
   // DASHBOARD STATISTICS
 
   const totalOrders = orders.length;
@@ -564,7 +572,7 @@ function AdminDashboard() {
           }}
         >
           <p style={styles.smallText}>Total Revenue</p>
-          <h1>₹{totalRevenue.toLocaleString("en-IN")}</h1>
+          <h1>{formatPrice(totalRevenue)}</h1>
           <p style={styles.smallText}>
             Excluding cancelled orders
           </p>
@@ -650,7 +658,7 @@ function AdminDashboard() {
             type="number"
             min="0"
             step="0.01"
-            placeholder="Price"
+            placeholder="Price in ₹ (Rupees)"
             value={productForm.price}
             onChange={handleProductInput}
             required
@@ -736,7 +744,7 @@ function AdminDashboard() {
               </p>
 
               <p>
-                <strong>Price:</strong> ₹{product.price}
+                <strong>Price:</strong> {formatPrice(product.price)}
               </p>
 
               <p>{product.description}</p>
@@ -816,12 +824,12 @@ function AdminDashboard() {
               <p key={product._id || index}>
                 {product.name || "Product"} -
                 Quantity: {product.quantity || 0} -
-                Price: ₹{product.price || 0}
+                Price: {formatPrice(product.price)}
               </p>
             ))}
 
             <h3>
-              Total: ₹{Number(order.total || 0).toLocaleString("en-IN")}
+              Total: {formatPrice(order.total)}
             </h3>
 
             <p>

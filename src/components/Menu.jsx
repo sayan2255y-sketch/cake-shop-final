@@ -1,28 +1,32 @@
+
 import React from 'react'
 import './Menu.css'
 
 function Menu() {
 
   const cakes = [
-    { name: 'Black Forest Cake', price: '15.00' },
-    { name: 'Cheese Cake', price: '17.00' },
-    { name: 'Rainbow Cake', price: '16.00' },
-    { name: 'Red Velvet Cake', price: '15.00' }
+    { name: 'Black Forest Cake', price: 450 },
+    { name: 'Cheese Cake', price: 550 },
+    { name: 'Rainbow Cake', price: 500 },
+    { name: 'Red Velvet Cake', price: 450 }
   ]
 
   const cupcakes = [
-    { name: 'Chocolate Lava', price: '4.00' },
-    { name: 'Strawberry Cupcake', price: '5.00' },
-    { name: 'Vanilla Cupcake', price: '4.50' },
-    { name: 'Matcha Cupcake', price: '4.00' }
+    { name: 'Chocolate Lava', price: 120 },
+    { name: 'Strawberry Cupcake', price: 150 },
+    { name: 'Vanilla Cupcake', price: 100 },
+    { name: 'Matcha Cupcake', price: 120 }
   ]
 
   const donuts = [
-    { name: 'Chocolate Sprinkle', price: '6.00' },
-    { name: 'Glazed Donut', price: '4.00' },
-    { name: 'Strawberry Jelly Donut', price: '5.00' },
-    { name: 'Tiramisu Donut', price: '4.50' }
+    { name: 'Chocolate Sprinkle', price: 150 },
+    { name: 'Glazed Donut', price: 100 },
+    { name: 'Strawberry Jelly Donut', price: 120 },
+    { name: 'Tiramisu Donut', price: 130 }
   ]
+
+  const formatPrice = (price) =>
+    `₹${Number(price).toLocaleString("en-IN")}`
 
   const MenuSection = ({ title, items }) => (
     <div className="menu-section">
@@ -39,7 +43,7 @@ function Menu() {
           <div className="dots"></div>
 
           <div className="price">
-            $ {item.price}
+            {formatPrice(item.price)}
           </div>
 
         </div>
@@ -52,7 +56,6 @@ function Menu() {
 
       <div className="menu-card">
 
-        {/* LEFT SIDE */}
         <div className="left-side">
 
           <div className="quality quality-top">
@@ -99,28 +102,18 @@ function Menu() {
 
         </div>
 
-
-        {/* RIGHT SIDE */}
         <div className="right-side">
 
-          {/* TOP DECORATION */}
           <div className="macarons">
             <span className="macaron purple">●</span>
             <span className="macaron brown">●</span>
           </div>
 
-
-          {/* HEADER */}
           <div className="heading">
-
             <h1>MENU</h1>
-
             <h3>Bakery and Cake</h3>
-
           </div>
 
-
-          {/* MENU LIST */}
           <MenuSection
             title="Cakes"
             items={cakes}

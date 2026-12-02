@@ -20,12 +20,15 @@ function Catalog({ cart, setCart }) {
         }
 
         const data = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid product data received");
+        }
+
         setProducts(data);
       } catch (err) {
         console.error("Product loading error:", err);
-        setError(
-          "Products load হচ্ছে না। Please try again later."
-        );
+        setError("Products load হচ্ছে না। Please try again later.");
       } finally {
         setLoading(false);
       }
@@ -42,25 +45,36 @@ function Catalog({ cart, setCart }) {
     "Candies"
   ];
 
+  // Case-insensitive category filtering
   const filteredProducts = products.filter(
-    (product) => product.category === activeCategory
+    (product) =>
+      product.category?.toLowerCase() === activeCategory.toLowerCase()
   );
 
-  // Add product to cart
+  // Add product to cart using MongoDB ObjectId
   const addToCart = (product) => {
+    if (!product._id) {
+      alert("Product ID missing. Please refresh the page.");
+      return;
+    }
+
     setCart((previousCart) => {
       const productId = String(product._id);
 
       const existingProduct = previousCart.find(
-        (item) => String(item._id || item.id) === productId
+        (item) =>
+          String(item._id || item.productId || item.id) === productId
       );
 
       if (existingProduct) {
         return previousCart.map((item) =>
-          String(item._id || item.id) === productId
+          String(item._id || item.productId || item.id) === productId
             ? {
                 ...item,
-                quantity: (item.quantity || 1) + 1
+                _id: productId,
+                productId: productId,
+                id: productId,
+                quantity: (Number(item.quantity) || 1) + 1
               }
             : item
         );
@@ -70,7 +84,9 @@ function Catalog({ cart, setCart }) {
         ...previousCart,
         {
           ...product,
-          id: product._id,
+          _id: productId,
+          productId: productId,
+          id: productId,
           quantity: 1
         }
       ];
@@ -103,6 +119,7 @@ function Catalog({ cart, setCart }) {
           {categories.map((category) => (
             <button
               key={category}
+              type="button"
               className={
                 activeCategory === category
                   ? "category-btn active"
@@ -168,6 +185,7 @@ function Catalog({ cart, setCart }) {
                         </strong>
 
                         <button
+                          type="button"
                           className="view-product-btn"
                           onClick={() => addToCart(product)}
                         >
@@ -177,13 +195,7 @@ function Catalog({ cart, setCart }) {
 
                       <div className="mt-3">
                         <Link
-                          to="/product"
-                          state={{
-                            product: {
-                              ...product,
-                              id: product._id
-                            }
-                          }}
+                          to={`/product?id=${product._id}`}
                           className="view-details-link"
                         >
                           View Product →
