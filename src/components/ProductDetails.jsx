@@ -1,8 +1,6 @@
 
+import React, { useState, useEffect } from "react";
 import { useLocation, useSearchParams, Link } from "react-router-dom";
-import { useState, useEffect } from "react";
-
-// Keep your existing productInformation and apiUrl imports here
 
 function ProductDetails({ cart, setCart }) {
   const location = useLocation();
@@ -15,76 +13,93 @@ function ProductDetails({ cart, setCart }) {
   );
 
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
 
-  // Fetch product by MongoDB ID
+  // Backend API URL
+  const API_URL = "https://cake-shop-api-7m13.onrender.com";
+
+  // Fetch product from backend
   useEffect(() => {
+    let isMounted = true;
+
     const fetchProduct = async () => {
       if (!requestedId) {
-        setProduct(location.state?.product || null);
-        setLoading(false);
-        return;
-      }
-
-      // Use existing product if its ID already matches
-      const currentId = String(
-        product?._id || product?.productId || product?.id || ""
-      );
-
-      if (currentId === String(requestedId)) {
-        setLoading(false);
+        if (isMounted) {
+          setProduct(location.state?.product || null);
+          setLoading(false);
+        }
         return;
       }
 
       try {
         setLoading(true);
+        setErrorMessage("");
 
-        const response = await fetch(apiUrl("/product"));
+        const response = await fetch(`${API_URL}/product`);
 
         if (!response.ok) {
-          throw new Error(`API Error: ${response.status}`);
+          throw new Error(`Server Error: ${response.status}`);
         }
 
         const data = await response.json();
 
-        // Support array or object response formats
-        const products = Array.isArray(data)
-          ? data
-          : Array.isArray(data.products)
-          ? data.products
-          : [];
+        let products = [];
 
-        const selectedProduct = products.find(
-          (item) =>
-            String(item._id || item.productId || item.id) ===
-            String(requestedId)
-        );
-
-        if (!selectedProduct) {
-          throw new Error("Product not found");
+        if (Array.isArray(data)) {
+          products = data;
+        } else if (Array.isArray(data.products)) {
+          products = data.products;
+        } else if (Array.isArray(data.data)) {
+          products = data.data;
         }
 
-        setProduct(selectedProduct);
+        const selectedProduct = products.find((item) => {
+          const id = String(
+            item._id || item.productId || item.id || ""
+          );
+
+          return id === String(requestedId);
+        });
+
+        if (!selectedProduct) {
+          throw new Error("Product not found in database");
+        }
+
+        if (isMounted) {
+          setProduct(selectedProduct);
+        }
       } catch (error) {
-        console.error("Product details error:", error);
-        alert(error.message);
-        setProduct(null);
+        console.error("Product Details Error:", error);
+
+        if (isMounted) {
+          setProduct(null);
+          setErrorMessage(error.message || "Unable to load product");
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProduct();
+
+    return () => {
+      isMounted = false;
+    };
   }, [requestedId]);
 
   // Reset quantity when product changes
   useEffect(() => {
     setQuantity(1);
-  }, [product?._id, product?.id]);
+  }, [product?._id]);
 
-  const formatPrice = (price) =>
-    `₹${Number(price || 0).toLocaleString("en-IN")}`;
+  const formatPrice = (price) => {
+    return `₹${Number(price || 0).toLocaleString("en-IN")}`;
+  };
 
+  // Loading screen
   if (loading) {
     return (
       <div className="product-page">
@@ -95,12 +110,16 @@ function ProductDetails({ cart, setCart }) {
     );
   }
 
+  // Product not found
   if (!product) {
     return (
       <div className="product-page">
         <div className="container py-5 text-center">
-          <h2>No Product Selected</h2>
-          <p>Please select a product from our catalog.</p>
+          <h2>Unable to Load Product</h2>
+
+          <p>
+            {errorMessage || "Please select a product from our catalog."}
+          </p>
 
           <Link to="/catalog" className="cart-btn">
             Back to Catalog
@@ -110,10 +129,8 @@ function ProductDetails({ cart, setCart }) {
     );
   }
 
-  const details = productInformation[product.id];
-
   const productId = String(
-    product._id || product.productId || product.id
+    product._id || product.productId || product.id || ""
   );
 
   const increaseQuantity = () => {
@@ -126,9 +143,10 @@ function ProductDetails({ cart, setCart }) {
     );
   };
 
+  // Add product to cart
   const addToCart = () => {
-    if (!product._id && !product.productId) {
-      alert("Product ID missing. Please refresh the page.");
+    if (!productId) {
+      alert("Product ID missing.");
       return;
     }
 
@@ -144,7 +162,7 @@ function ProductDetails({ cart, setCart }) {
             ? {
                 ...item,
                 _id: productId,
-                productId,
+                productId: productId,
                 id: productId,
                 quantity:
                   (Number(item.quantity) || 1) + quantity
@@ -158,9 +176,9 @@ function ProductDetails({ cart, setCart }) {
         {
           ...product,
           _id: productId,
-          productId,
+          productId: productId,
           id: productId,
-          quantity
+          quantity: quantity
         }
       ];
     });
@@ -168,11 +186,13 @@ function ProductDetails({ cart, setCart }) {
     alert(`${product.name} added to cart!`);
   };
 
-  const totalPrice = Number(product.price) * quantity;
+  const totalPrice = Number(product.price || 0) * quantity;
 
   return (
     <div className="product-page">
       <div className="container py-5">
+
+        {/* Back to Catalog */}
         <div className="mb-4">
           <Link to="/catalog" className="view-details-link">
             ← Back to Catalog
@@ -180,24 +200,28 @@ function ProductDetails({ cart, setCart }) {
         </div>
 
         <div className="row align-items-center">
+
           {/* PRODUCT IMAGE */}
           <div className="col-md-6 text-center mb-4 mb-md-0">
             <div className="product-image-box">
               <img
                 className="product-main-image"
                 src={product.image}
-                alt={product.name}
+                alt={product.name || "Cake Product"}
               />
             </div>
           </div>
 
           {/* PRODUCT INFORMATION */}
           <div className="col-md-6">
+
             <p className="category-text">
               {(product.category || "").toUpperCase()}
             </p>
 
-            <h1 className="product-title">{product.name}</h1>
+            <h1 className="product-title">
+              {product.name}
+            </h1>
 
             <div className="rating">
               ★★★★★ <span>(5.0)</span>
@@ -208,50 +232,48 @@ function ProductDetails({ cart, setCart }) {
             </h2>
 
             <p className="product-description">
-              {details?.description ||
-                product.description ||
+              {product.description ||
                 "A delicious bakery product made with quality ingredients."}
             </p>
 
             <hr />
 
+            {/* PRODUCT DETAILS */}
             <div className="product-info">
+
               <p>
                 <strong>Product ID:</strong> {productId}
               </p>
 
               <p>
-                <strong>Category:</strong> {product.category}
+                <strong>Category:</strong> {product.category || "Bakery"}
               </p>
 
               <p>
-                <strong>Weight / Size:</strong>{" "}
-                {details?.weight || "As packed"}
+                <strong>Weight / Size:</strong> As packed
               </p>
 
               <p>
-                <strong>Flavour:</strong>{" "}
-                {details?.flavour || "Special"}
+                <strong>Flavour:</strong> Special
               </p>
 
               <p>
                 <strong>Availability:</strong>{" "}
                 <span className="available">In Stock</span>
               </p>
+
             </div>
 
             <hr />
 
+            {/* PRODUCT HIGHLIGHTS */}
             <div className="product-highlights">
               <h4>Product Highlights</h4>
 
               <ul>
-                {(details?.highlights || [
-                  "Quality ingredients",
-                  "Delicious taste"
-                ]).map((highlight, index) => (
-                  <li key={index}>{highlight}</li>
-                ))}
+                <li>Quality ingredients</li>
+                <li>Delicious taste</li>
+                <li>Freshly prepared bakery product</li>
               </ul>
             </div>
 
@@ -269,7 +291,9 @@ function ProductDetails({ cart, setCart }) {
                 −
               </button>
 
-              <span className="quantity-number">{quantity}</span>
+              <span className="quantity-number">
+                {quantity}
+              </span>
 
               <button
                 type="button"
@@ -280,12 +304,14 @@ function ProductDetails({ cart, setCart }) {
               </button>
             </div>
 
+            {/* TOTAL PRICE */}
             <h4 className="mt-3">
               Total Price: {formatPrice(totalPrice)}
             </h4>
 
             {/* ACTION BUTTONS */}
             <div className="mt-4">
+
               <button
                 type="button"
                 className="cart-btn"
@@ -297,7 +323,9 @@ function ProductDetails({ cart, setCart }) {
               <Link to="/cart" className="wishlist-btn">
                 View Cart
               </Link>
+
             </div>
+
           </div>
         </div>
       </div>
