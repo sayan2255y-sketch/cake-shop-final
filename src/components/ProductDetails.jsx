@@ -1,4 +1,9 @@
 
+import { useLocation, useSearchParams, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+
+// Keep your existing productInformation and apiUrl imports here
+
 function ProductDetails({ cart, setCart }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -9,13 +14,24 @@ function ProductDetails({ cart, setCart }) {
     location.state?.product || null
   );
 
-  const [loading, setLoading] = useState(!location.state?.product);
+  const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
 
-  // Fetch product using MongoDB ID when opened from Home or Catalog
+  // Fetch product by MongoDB ID
   useEffect(() => {
     const fetchProduct = async () => {
       if (!requestedId) {
+        setProduct(location.state?.product || null);
+        setLoading(false);
+        return;
+      }
+
+      // Use existing product if its ID already matches
+      const currentId = String(
+        product?._id || product?.productId || product?.id || ""
+      );
+
+      if (currentId === String(requestedId)) {
         setLoading(false);
         return;
       }
@@ -26,13 +42,22 @@ function ProductDetails({ cart, setCart }) {
         const response = await fetch(apiUrl("/product"));
 
         if (!response.ok) {
-          throw new Error("Unable to load product");
+          throw new Error(`API Error: ${response.status}`);
         }
 
-        const products = await response.json();
+        const data = await response.json();
+
+        // Support array or object response formats
+        const products = Array.isArray(data)
+          ? data
+          : Array.isArray(data.products)
+          ? data.products
+          : [];
 
         const selectedProduct = products.find(
-          (item) => String(item._id) === String(requestedId)
+          (item) =>
+            String(item._id || item.productId || item.id) ===
+            String(requestedId)
         );
 
         if (!selectedProduct) {
@@ -48,14 +73,7 @@ function ProductDetails({ cart, setCart }) {
       }
     };
 
-    if (
-      requestedId &&
-      String(product?._id || product?.id) !== String(requestedId)
-    ) {
-      fetchProduct();
-    } else {
-      setLoading(false);
-    }
+    fetchProduct();
   }, [requestedId]);
 
   // Reset quantity when product changes
@@ -66,7 +84,6 @@ function ProductDetails({ cart, setCart }) {
   const formatPrice = (price) =>
     `₹${Number(price || 0).toLocaleString("en-IN")}`;
 
-  // Loading
   if (loading) {
     return (
       <div className="product-page">
@@ -77,7 +94,6 @@ function ProductDetails({ cart, setCart }) {
     );
   }
 
-  // Missing product
   if (!product) {
     return (
       <div className="product-page">
@@ -93,7 +109,6 @@ function ProductDetails({ cart, setCart }) {
     );
   }
 
-  // Preserve existing product descriptions for legacy numeric IDs
   const details = productInformation[product.id];
 
   const productId = String(
@@ -110,7 +125,6 @@ function ProductDetails({ cart, setCart }) {
     );
   };
 
-  // Add product to cart using MongoDB ObjectId
   const addToCart = () => {
     if (!product._id && !product.productId) {
       alert("Product ID missing. Please refresh the page.");
@@ -129,7 +143,7 @@ function ProductDetails({ cart, setCart }) {
             ? {
                 ...item,
                 _id: productId,
-                productId: productId,
+                productId,
                 id: productId,
                 quantity:
                   (Number(item.quantity) || 1) + quantity
@@ -143,7 +157,7 @@ function ProductDetails({ cart, setCart }) {
         {
           ...product,
           _id: productId,
-          productId: productId,
+          productId,
           id: productId,
           quantity
         }
@@ -158,19 +172,13 @@ function ProductDetails({ cart, setCart }) {
   return (
     <div className="product-page">
       <div className="container py-5">
-
-        {/* Back to Catalog */}
         <div className="mb-4">
-          <Link
-            to="/catalog"
-            className="view-details-link"
-          >
+          <Link to="/catalog" className="view-details-link">
             ← Back to Catalog
           </Link>
         </div>
 
         <div className="row align-items-center">
-
           {/* PRODUCT IMAGE */}
           <div className="col-md-6 text-center mb-4 mb-md-0">
             <div className="product-image-box">
@@ -184,21 +192,16 @@ function ProductDetails({ cart, setCart }) {
 
           {/* PRODUCT INFORMATION */}
           <div className="col-md-6">
-
             <p className="category-text">
               {(product.category || "").toUpperCase()}
             </p>
 
-            <h1 className="product-title">
-              {product.name}
-            </h1>
+            <h1 className="product-title">{product.name}</h1>
 
             <div className="rating">
-              ★★★★★
-              <span> (5.0)</span>
+              ★★★★★ <span>(5.0)</span>
             </div>
 
-            {/* PRODUCT PRICE - INDIAN RUPEES */}
             <h2 className="product-price">
               {formatPrice(product.price)}
             </h2>
@@ -211,17 +214,13 @@ function ProductDetails({ cart, setCart }) {
 
             <hr />
 
-            {/* PRODUCT INFORMATION */}
             <div className="product-info">
-
               <p>
-                <strong>Product ID:</strong>{" "}
-                {productId}
+                <strong>Product ID:</strong> {productId}
               </p>
 
               <p>
-                <strong>Category:</strong>{" "}
-                {product.category}
+                <strong>Category:</strong> {product.category}
               </p>
 
               <p>
@@ -236,16 +235,12 @@ function ProductDetails({ cart, setCart }) {
 
               <p>
                 <strong>Availability:</strong>{" "}
-                <span className="available">
-                  In Stock
-                </span>
+                <span className="available">In Stock</span>
               </p>
-
             </div>
 
             <hr />
 
-            {/* PRODUCT HIGHLIGHTS */}
             <div className="product-highlights">
               <h4>Product Highlights</h4>
 
@@ -254,9 +249,7 @@ function ProductDetails({ cart, setCart }) {
                   "Quality ingredients",
                   "Delicious taste"
                 ]).map((highlight, index) => (
-                  <li key={index}>
-                    {highlight}
-                  </li>
+                  <li key={index}>{highlight}</li>
                 ))}
               </ul>
             </div>
@@ -275,9 +268,7 @@ function ProductDetails({ cart, setCart }) {
                 −
               </button>
 
-              <span className="quantity-number">
-                {quantity}
-              </span>
+              <span className="quantity-number">{quantity}</span>
 
               <button
                 type="button"
@@ -288,14 +279,12 @@ function ProductDetails({ cart, setCart }) {
               </button>
             </div>
 
-            {/* TOTAL PRICE */}
             <h4 className="mt-3">
               Total Price: {formatPrice(totalPrice)}
             </h4>
 
             {/* ACTION BUTTONS */}
             <div className="mt-4">
-
               <button
                 type="button"
                 className="cart-btn"
@@ -304,15 +293,10 @@ function ProductDetails({ cart, setCart }) {
                 Add to Cart
               </button>
 
-              <Link
-                to="/cart"
-                className="wishlist-btn"
-              >
+              <Link to="/cart" className="wishlist-btn">
                 View Cart
               </Link>
-
             </div>
-
           </div>
         </div>
       </div>
