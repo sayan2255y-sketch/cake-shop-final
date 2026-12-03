@@ -67,6 +67,7 @@ function ProductDetails({ cart, setCart }) {
         setProduct(selectedProduct);
       } catch (error) {
         console.error("Product details error:", error);
+        alert(error.message);
         setProduct(null);
       } finally {
         setLoading(false);
